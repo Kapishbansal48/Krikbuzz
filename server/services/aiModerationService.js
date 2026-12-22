@@ -1,18 +1,8 @@
-const Groq = require('groq-sdk');
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+const geminiProvider = require('../aiProviders/geminiProvider');
+const groqProvider = require('../aiProviders/groqProvider');
 
-const groq = new Groq({
-    apiKey: process.env.GROQ_API_KEY
-});
-
-const moderateMessage = async (message) => {
-    try {
-        const response = await groq.chat.completions.create({
-            // model: 'llama-3.3-70b-versatile',
-            model: 'openai/gpt-oss-120b',
-            messages: [
-                {
-                    role: 'system',
-                    content: `
+const moderationPrompt = `
 You are a chat moderation assistant for a cricket application.
 
 Check whether the message contains:
@@ -24,35 +14,84 @@ Check whether the message contains:
 
 Normal cricket banter, friendly teasing and criticism are allowed.
 
-Return ONLY valid JSON:
+Return ONLY valid JSON in this exact format:
 {"allowed": true}
 or
 {"allowed": false}
-`
-                },
-                {
-                    role: 'user',
-                    content: message
-                }
-            ],
-            temperature: 0,
-            response_format: {
-                type: 'json_object'
-            }
-        });
+`;
 
-        const result = JSON.parse(
-            response.choices[0].message.content
-        );
+const parseModerationResult = (output) => {
+    const result = JSON.parse(output);
 
-        return result.allowed === true;
-
-    } catch (error) {
-        console.error('AI moderation error:', error.message);
-
-        // Fail closed: don't publish messages if moderation fails.
-        throw new Error('Message moderation is temporarily unavailable');
+    if (typeof result.allowed !== 'boolean') {
+        throw new Error('Invalid moderation response');
     }
+
+    return result.allowed;
+};
+
+const moderateMessage = async (message) => {
+    const providers = {
+        gemini: geminiProvider,
+        groq: groqProvider
+    };
+
+    const primary = (process.env.AI_PROVIDER || 'gemini').toLowerCase();
+    const fallbackEnabled =
+        process.env.AI_FALLBACK_ENABLED === 'true';
+
+    if (!providers[primary]) {
+        throw new Error('Unsupported moderation provider');
+    }
+
+    const providerOrder = [primary];
+
+    if (fallbackEnabled) {
+        const fallback = primary === 'gemini' ? 'groq' : 'gemini';
+        providerOrder.push(fallback);
+    }
+
+    const messages = [
+        {
+            role: 'system',
+            content: moderationPrompt
+        },
+        {
+            role: 'user',
+            content: message
+        }
+    ];
+
+    for (const providerName of providerOrder) {
+        try {
+            console.log(`AI Moderation: Trying ${providerName}`);
+
+            const output = await providers[providerName].generateText(
+                messages,
+                {
+                    temperature: 0,
+                    maxTokens: 128
+                }
+            );
+
+            const allowed = parseModerationResult(output);
+
+            console.log(`AI Moderation completed using ${providerName}`);
+
+            return allowed;
+
+        } catch (error) {
+            console.error(
+                `AI Moderation ${providerName} failed:`,
+                error.message
+            );
+        }
+    }
+
+    // Fail closed: never publish an unmoderated message.
+    throw new Error(
+        'Message moderation is temporarily unavailable'
+    );
 };
 
 module.exports = { moderateMessage };
