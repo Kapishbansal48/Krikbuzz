@@ -1,5 +1,5 @@
 import Navbar from '../components/Navbar';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 function Profile() {
     const { user } = useAuth();
@@ -62,3 +62,4 @@ function Profile() {
 }
 
 export default Profile;
+

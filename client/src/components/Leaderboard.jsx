@@ -1,14 +1,15 @@
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getLeaderboard } from '../services/api';
 
 function Leaderboard({ matchId }) {
+    const { user } = useAuth();
+
     const [players, setPlayers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [lastUpdated, setLastUpdated] = useState(null);
 
-    const { user } = useAuth();
     const isFetchingRef = useRef(false);
     const playersRef = useRef([]);
 
@@ -18,23 +19,21 @@ function Leaderboard({ matchId }) {
         isFetchingRef.current = true;
 
         try {
-            if (showLoading) setLoading(true);
-            setError('');
-
             const data = await getLeaderboard(matchId);
 
-            const updatedPlayers = data.leaderboard || [];
+            const leaderboard = data?.leaderboard || data?.players || [];
 
-            playersRef.current = updatedPlayers;
-            setPlayers(updatedPlayers);
-            
+            playersRef.current = leaderboard;
+            setPlayers(leaderboard);
+            setError('');
             setLastUpdated(new Date());
-        } catch (error) {
-            console.error('Leaderboard fetch error:', error);
+        } catch (err) {
+            console.error('Leaderboard fetch error:', err);
 
-            if (playersRef.current.length === 0) {
-                setError(error.message || 'Failed to load leaderboard.');
-            }
+            setError(
+                err.response?.data?.message ||
+                'Unable to load leaderboard. Please try again.'
+            );
         } finally {
             isFetchingRef.current = false;
 
@@ -45,7 +44,11 @@ function Leaderboard({ matchId }) {
     }, [matchId]);
 
     useEffect(() => {
-        if (!matchId) return;
+        if (!matchId) {
+            setPlayers([]);
+            setLoading(false);
+            return undefined;
+        }
 
         fetchLeaderboard();
 
@@ -56,175 +59,166 @@ function Leaderboard({ matchId }) {
         return () => clearInterval(interval);
     }, [matchId, fetchLeaderboard]);
 
-    // Leaderboard statistics
-    const totalParticipants = players.length;
+    const handleRefresh = () => {
+        if (isFetchingRef.current) return;
 
-    const highestScore = players.length
-        ? players[0].points
-        : 0;
+        setLoading(true);
+        fetchLeaderboard();
+    };
 
-    const totalPointsAwarded = players.reduce(
-        (total, player) => total + player.points,
-        0
+    const currentUser = players.find(
+        (player) =>
+            player.userId === user?._id ||
+            player.user?._id === user?._id ||
+            player.username === user?.username
     );
 
+    if (!matchId) {
+        return (
+            <div className="rounded-xl bg-gray-900 p-5 text-center text-gray-400">
+                Select a match to view the leaderboard.
+            </div>
+        );
+    }
+
     return (
-        <section
-            id="leaderboard"
-            aria-labelledby="leaderboard-title"
-            className="rounded-xl border border-slate-800 bg-slate-900 p-5"
-        >
-            {/* Heading and Refresh Button */}
-            <div className="mb-3 flex items-center justify-between gap-3">
-                <h2
-                    id="leaderboard-title"
-                    className="text-xl font-bold text-white"
-                >
-                    🏆 Leaderboard
-                </h2>
+        <div className="rounded-xl bg-gray-900 p-5 text-white">
+            <div className="mb-4 flex items-center justify-between">
+                <div>
+                    <h2 className="text-xl font-bold">Leaderboard</h2>
+
+                    {lastUpdated && (
+                        <p className="mt-1 text-xs text-gray-400">
+                            Updated at {lastUpdated.toLocaleTimeString()}
+                        </p>
+                    )}
+                </div>
 
                 <button
                     type="button"
-                    onClick={() => fetchLeaderboard()}
+                    onClick={handleRefresh}
                     disabled={loading}
-                    className="rounded-lg bg-slate-700 px-4 py-2 text-sm hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-green-400"
+                    className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                    {loading ? 'Refreshing...' : 'Refresh'}
+                    {loading ? 'Loading...' : 'Refresh'}
                 </button>
             </div>
 
-            {/* Last Updated */}
-            {lastUpdated && (
-                <p
-                    className="mb-4 text-xs text-slate-500"
-                    aria-live="polite"
-                >
-                    Last updated: {lastUpdated.toLocaleTimeString()}
-                </p>
-            )}
-
-            {/* Leaderboard Summary */}
-            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-lg bg-slate-800 p-4">
-                    <p className="text-sm text-slate-400">
-                        Participants
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-white">
-                        {totalParticipants}
-                    </p>
-                </div>
-
-                <div className="rounded-lg bg-slate-800 p-4">
-                    <p className="text-sm text-slate-400">
-                        Highest Score
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-yellow-400">
-                        {highestScore}
-                    </p>
-                </div>
-
-                <div className="rounded-lg bg-slate-800 p-4">
-                    <p className="text-sm text-slate-400">
-                        Total Points
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-green-400">
-                        {totalPointsAwarded}
-                    </p>
-                </div>
-            </div>
-
-            {/* Loading State */}
-            {loading && (
-                <p
-                    role="status"
-                    aria-live="polite"
-                    className="text-slate-400"
-                >
+            {loading && players.length === 0 ? (
+                <div className="py-8 text-center text-gray-400">
                     Loading leaderboard...
-                </p>
-            )}
-
-            {/* Error State */}
-            {error && (
-                <div className="rounded-lg bg-red-500/10 p-3">
-                    <p role="alert" className="text-sm text-red-400">
-                        {error}
-                    </p>
+                </div>
+            ) : error && players.length === 0 ? (
+                <div className="py-6 text-center">
+                    <p className="mb-3 text-sm text-red-400">{error}</p>
 
                     <button
                         type="button"
-                        onClick={() => fetchLeaderboard()}
-                        className="mt-2 text-sm font-semibold text-red-300 underline"
+                        onClick={handleRefresh}
+                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm hover:bg-blue-700"
                     >
                         Try again
                     </button>
                 </div>
-            )}
+            ) : players.length === 0 ? (
+                <div className="py-8 text-center text-gray-400">
+                    No leaderboard data available yet.
+                </div>
+            ) : (
+                <>
+                    {currentUser && (
+                        <div className="mb-4 rounded-lg border border-blue-500/40 bg-blue-500/10 p-3">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-blue-400">
+                                Your Ranking
+                            </p>
 
-            {/* Empty State */}
-            {!loading && !error && players.length === 0 && (
-                <p className="text-slate-400">
-                    No predictions scored yet. Be the first to earn points!
-                </p>
-            )}
+                            <div className="mt-1 flex items-center justify-between">
+                                <span className="font-medium">
+                                    {currentUser.username ||
+                                        currentUser.user?.username ||
+                                        'You'}
+                                </span>
 
-            {/* Player Rankings */}
-            {!loading && !error && players.length > 0 && (
-                <div
-                    role="list"
-                    aria-label="Match leaderboard rankings"
-                    className="space-y-3"
-                >
-                    {players.map((player, index) => {
-                        const isCurrentUser =
-                            player.userId === user?.id ||
-                            player.userId === user?._id;
-
-                        return (
-                            <div
-                                key={player.userId}
-                                role="listitem"
-                                className={`flex items-center justify-between gap-3 rounded-lg border p-4 ${
-                                    isCurrentUser
-                                        ? 'border-green-500 bg-green-500/10'
-                                        : 'border-slate-800 bg-slate-800'
-                                }`}
-                            >
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <span
-                                        aria-label={`Rank ${index + 1}`}
-                                        className="min-w-8 font-bold text-yellow-400"
-                                    >
-                                        {index === 0
-                                            ? '🥇'
-                                            : index === 1
-                                            ? '🥈'
-                                            : index === 2
-                                            ? '🥉'
-                                            : `#${index + 1}`}
-                                    </span>
-
-                                    <span className="truncate text-white">
-                                        {player.name}
-                                    </span>
-
-                                    {isCurrentUser && (
-                                        <span className="shrink-0 text-xs font-semibold text-green-400">
-                                            (You)
-                                        </span>
-                                    )}
-                                </div>
-
-                                <span className="shrink-0 font-bold text-yellow-400">
-                                    {player.points} pts
+                                <span className="font-bold text-blue-400">
+                                    #{currentUser.rank}
                                 </span>
                             </div>
-                        );
-                    })}
-                </div>
+                        </div>
+                    )}
+
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-gray-700 text-gray-400">
+                                    <th className="px-3 py-3">Rank</th>
+                                    <th className="px-3 py-3">Player</th>
+                                    <th className="px-3 py-3 text-right">
+                                        Points
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {players.map((player, index) => {
+                                    const playerId =
+                                        player.userId ||
+                                        player.user?._id ||
+                                        player._id;
+
+                                    const isCurrentUser =
+                                        playerId === user?._id ||
+                                        player.username === user?.username;
+
+                                    return (
+                                        <tr
+                                            key={playerId || index}
+                                            className={`border-b border-gray-800 last:border-0 ${
+                                                isCurrentUser
+                                                    ? 'bg-blue-500/10'
+                                                    : 'hover:bg-gray-800/60'
+                                            }`}
+                                        >
+                                            <td className="px-3 py-3 font-semibold">
+                                                {player.rank ?? index + 1}
+                                            </td>
+
+                                            <td className="px-3 py-3">
+                                                <span className="font-medium">
+                                                    {player.username ||
+                                                        player.user?.username ||
+                                                        'Anonymous'}
+                                                </span>
+
+                                                {isCurrentUser && (
+                                                    <span className="ml-2 text-xs text-blue-400">
+                                                        You
+                                                    </span>
+                                                )}
+                                            </td>
+
+                                            <td className="px-3 py-3 text-right font-semibold text-green-400">
+                                                {player.points ??
+                                                    player.totalPoints ??
+                                                    0}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {error && (
+                        <p className="mt-3 text-xs text-yellow-400">
+                            Could not refresh leaderboard. Showing last
+                            available results.
+                        </p>
+                    )}
+                </>
             )}
-        </section>
+        </div>
     );
 }
 
 export default Leaderboard;
+

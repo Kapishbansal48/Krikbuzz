@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import MatchDetails from './pages/MatchDetails';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext.jsx';
 import NotFound from './pages/NotFound';
 import Home from './pages/Home';
 import Login from './pages/Login';

@@ -14,7 +14,7 @@ const generateText = async (messages, options = {}) => {
         temperature: options.temperature ?? 0.5
     });
 
-    return response.choices[0]?.message?.content?.trim() || '';
+    return response.choices?.[0]?.message?.content?.trim() || '';
 };
 
 module.exports = { generateText };

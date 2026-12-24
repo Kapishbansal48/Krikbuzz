@@ -17,43 +17,44 @@ function Home() {
     const [selectedMatch, setSelectedMatch] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [balls, setBalls] = useState([]);
+
     const handleNewBall = useCallback((ball) => {
+        setBalls((currentBalls) => {
+            const updatedBalls = [
+                ball,
+                ...currentBalls.filter((item) => item.seq !== ball.seq),
+            ];
 
-            setBalls((currentBalls) => {
-                const updatedBalls = [
-                    ball,
-                    ...currentBalls.filter((item) => item.seq !== ball.seq),
-                ];
+            return updatedBalls.slice(0, 30);
+        });
 
-                return updatedBalls.slice(0, 30);
-            });
+        setSelectedMatch((currentMatch) => {
+            if (!currentMatch) return currentMatch;
 
-            setSelectedMatch((currentMatch) => {
-                if (!currentMatch) return currentMatch;
+            return {
+                ...currentMatch,
+                runs: currentMatch.runs + ball.runs + ball.extras,
+                wickets: currentMatch.wickets + (ball.isWicket ? 1 : 0),
+                legalBalls: currentMatch.legalBalls + (ball.isLegal ? 1 : 0),
+                lastSeq: ball.seq,
+            };
+        });
+
+        setMatches((currentMatches) =>
+            currentMatches.map((match) => {
+                if (match.matchId !== ball.matchId) return match;
 
                 return {
-                    ...currentMatch,
-                    runs: currentMatch.runs + ball.runs + ball.extras,
-                    wickets: currentMatch.wickets + (ball.isWicket ? 1 : 0),
-                    legalBalls: currentMatch.legalBalls + (ball.isLegal ? 1 : 0),
+                    ...match,
+                    runs: match.runs + ball.runs + ball.extras,
+                    wickets: match.wickets + (ball.isWicket ? 1 : 0),
+                    legalBalls: match.legalBalls + (ball.isLegal ? 1 : 0),
                     lastSeq: ball.seq,
                 };
-            });
-
-            setMatches((currentMatches) =>
-                currentMatches.map((match) => {
-                    if (match.matchId !== ball.matchId) return match;
-
-                    return {
-                        ...match,
-                        runs: match.runs + ball.runs + ball.extras,
-                        wickets: match.wickets + (ball.isWicket ? 1 : 0),
-                        legalBalls: match.legalBalls + (ball.isLegal ? 1 : 0),
-                        lastSeq: ball.seq,
-                    };
-                })
-            );
-        }, []);
+            })
+        );
+    }, []);
 
     const connectionStatus = useLiveMatch(
         selectedMatch?.matchId,
@@ -61,7 +62,7 @@ function Home() {
         handleNewBall
     );
 
-    const [balls, setBalls] = useState([]);
+    // const [balls, setBalls] = useState([]);
 
     useEffect(() => {
         const fetchMatches = async () => {

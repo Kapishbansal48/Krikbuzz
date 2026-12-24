@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { loginUser } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 function Login() {
     const [formData, setFormData] = useState({
@@ -123,3 +123,4 @@ function Login() {
 }
 
 export default Login;
+

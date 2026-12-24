@@ -61,6 +61,8 @@ app.use('/api/matches/:id/commentary', commentaryRoutes);
 app.use('/api/matches/:id/ask', askRoutes);
 
 // Start server after MongoDB connects
+
+// Start server after MongoDB connects
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
@@ -85,4 +87,11 @@ const startServer = async () => {
     }
 };
 
-startServer();
+// Start only when this file is executed directly
+if (require.main === module) {
+    startServer();
+}
+
+// Export app for automated testing
+module.exports = { app, startServer };
+

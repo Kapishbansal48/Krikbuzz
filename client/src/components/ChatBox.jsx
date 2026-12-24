@@ -1,6 +1,6 @@
 // import { useLiveMatch } from '../hooks/useLiveMatch';
 import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import {
     getChatMessages,
     sendChatMessage
@@ -179,3 +179,4 @@ function ChatBox({ matchId }) {
 }
 
 export default ChatBox;
+

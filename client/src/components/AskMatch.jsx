@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { askMatchQuestion } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 function AskMatch({ matchId }) {
     const [question, setQuestion] = useState('');

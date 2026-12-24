@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { submitPrediction } from '../services/api';
 
 function PredictionBox({ matchId, innings = 1, over = 0 }) {
@@ -23,7 +23,8 @@ function PredictionBox({ matchId, innings = 1, over = 0 }) {
             setMessage('');
             setIsError(false);
 
-            const data = await submitPrediction(
+            // const data = await submitPrediction(
+            await submitPrediction(
                 matchId,
                 { innings, over, bucket },
                 token
@@ -120,3 +121,4 @@ function PredictionBox({ matchId, innings = 1, over = 0 }) {
 }
 
 export default PredictionBox;
+

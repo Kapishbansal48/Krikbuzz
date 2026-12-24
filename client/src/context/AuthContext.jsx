@@ -1,63 +1,71 @@
-import {
-    createContext,
-    useContext,
-    useEffect,
-    useState
-} from 'react';
-
+import { useEffect, useState } from 'react';
+import { AuthContext } from './AuthContext.js';
 import { getCurrentUser } from '../services/api';
 
-const AuthContext = createContext(null);
-
 export function AuthProvider({ children }) {
-
     const [token, setToken] = useState(
         () => localStorage.getItem('token')
     );
 
     const [user, setUser] = useState(null);
-
     const [isLoading, setIsLoading] = useState(true);
 
-    // Verify saved token when application starts
     useEffect(() => {
-        const verifyUser = async () => {
+        let isMounted = true;
 
+        const verifyUser = async () => {
             if (!token) {
-                setUser(null);
-                setIsLoading(false);
+                if (isMounted) {
+                    setUser(null);
+                    setIsLoading(false);
+                }
                 return;
             }
 
             try {
                 const data = await getCurrentUser(token);
-                setUser(data.user);
+
+                if (isMounted) {
+                    setUser(data.user);
+                }
             } catch (error) {
-                console.error('Authentication verification failed:', error.message);
+                console.error(
+                    'Authentication verification failed:',
+                    error.message
+                );
 
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
 
-                setToken(null);
-                setUser(null);
+                if (isMounted) {
+                    setToken(null);
+                    setUser(null);
+                }
             } finally {
-                setIsLoading(false);
+                if (isMounted) {
+                    setIsLoading(false);
+                }
             }
         };
 
         verifyUser();
+
+        return () => {
+            isMounted = false;
+        };
     }, [token]);
 
-    // Login
     const login = (authData) => {
         localStorage.setItem('token', authData.token);
-        localStorage.setItem('user', JSON.stringify(authData.user));
+        localStorage.setItem(
+            'user',
+            JSON.stringify(authData.user)
+        );
 
         setToken(authData.token);
         setUser(authData.user);
     };
 
-    // Logout
     const logout = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
@@ -68,28 +76,18 @@ export function AuthProvider({ children }) {
 
     const isAuthenticated = Boolean(token && user);
 
+    const value = {
+        token,
+        user,
+        isAuthenticated,
+        isLoading,
+        login,
+        logout
+    };
+
     return (
-        <AuthContext.Provider
-            value={{
-                token,
-                user,
-                isAuthenticated,
-                isLoading,
-                login,
-                logout
-            }}
-        >
+        <AuthContext.Provider value={value}>
             {children}
         </AuthContext.Provider>
     );
-}
-
-export function useAuth() {
-    const context = useContext(AuthContext);
-
-    if (!context) {
-        throw new Error('useAuth must be used inside AuthProvider');
-    }
-
-    return context;
 }
